@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Heavy Traffic Highway Racer PRO</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            touch-action: manipulation;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        body {
+            background: #000;
+            overflow: hidden;
+            font-family: 'Segoe UI', Arial, sans-serif;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #gameCanvas {
+            background: #1a1a2e;
+        }
+
+        #ui {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: #fff;
+            font-size: 16px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            z-index: 10;
+        }
+
+        #ui div {
+            margin: 5px 0;
+        }
+
+        #healthBar {
+            width: 150px;
+            height: 20px;
+            background: #333;
+            border: 2px solid #fff;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        #healthFill {
+            height: 100%;
+            background: linear-gradient(90deg, #ff4444, #ff8844);
+            transition: width 0.3s;
+        }
+
+        #nitroBar {
+            width: 150px;
+            height: 15px;
+            background: #333;
+            border: 2px solid #00ffff;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+
+        #nitroFill {
+            height: 100%;
+            background: linear-gradient(90deg, #00ffff, #0088ff);
+            transition: width 0.1s;
+        }
+
+        .control-btn {
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.2);
+            border: 3px solid rgba(255,255,255,0.5);
+            color: #fff;
+            font-size: 24px;
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            z-index: 20;
+            transition: background 0.1s;
+        }
+
+        .control-btn:active, .control-btn.active {
+            background: rgba(255,255,255,0.5);
+        }
+
+        #btnLeft { bottom: 20px; left: 20px; }
+        #btnRight { bottom: 20px; left: 110px; }
+        #btnGas { bottom: 110px; right: 20px; background: rgba(0,255,0,0.3); border-color: rgba(0,255,0,0.6); }
+        #btnBrake { bottom: 20px; right: 20px; background: rgba(255,0,0,0.3); border-color: rgba(255,0,0,0.6); }
+        #btnNitro { bottom: 110px; right: 110px; background: rgba(0,255,255,0.3); border-color: rgba(0,255,255,0.6); font-size: 14px; }
+        #btnRestart { top: 10px; right: 10px; width: 50px; height: 50px; font-size: 20px; }
+
+        #gameOver {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9);
+            padding: 40px;
+            border-radius: 20px;
+            border: 3px solid #ff4444;
+            text-align: center;
+            color: #fff;
+            z-index: 100;
+            display: none;
+        }
+
+        #gameOver h1 {
+            color: #ff4444;
+            font-size: 36px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px #ff4444;
+        }
+
+        #gameOver p {
+            font-size: 20px;
+            margin: 10px 0;
+        }
+
+        #restartBtn {
+            margin-top: 20px;
+            padding: 15px 40px;
+            font-size: 20px;
+            background: linear-gradient(180deg, #ff6644, #ff4422);
+            border: none;
+            border-radius: 10px;
+            color: #fff;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        #restartBtn:hover {
+            background: linear-gradient(180deg, #ff8866, #ff6644);
+        }
+
+        #nearMiss {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #ffff00;
+            font-size: 32px;
+            font-weight: bold;
+            text-shadow: 0 0 20px #ffff00;
+            opacity: 0;
+            z-index: 15;
+            pointer-events: none;
+        }
+
+        @media (min-width: 800px) {
+            .control-btn {
+                opacity: 0.3;
+            }
+            .control-btn:hover {
+                opacity: 0.8;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="ui">
+            <div>🏁 SCORE: <span id="score">0</span></div>
+            <div>🏆 HIGH: <span id="highScore">0</span></div>
+            <div>⚡ SPEED: <span id="speed">0</span> km/h</div>
+            <div>❤️ HEALTH:</div>
+            <div id="healthBar"><div id="healthFill"></div></div>
+            <div>🔥 NITRO:</div>
+            <div id="nitroBar"><div id="nitroFill"></div></div>
+        </div>
+
+        <div id="nearMiss">NEAR MISS! +50</div>
+
+        <div class="control-btn" id="btnLeft">◀</div>
+        <div class="control-btn" id="btnRight">▶</div>
+        <div class="control-btn" id="btnGas">▲</div>
+        <div class="control-btn" id="btnBrake">▼</div>
+        <div class="control-btn" id="btnNitro">N₂O</div>
+        <div class="control-btn" id="btnRestart">↺</div>
+
+        <div id="gameOver">
+            <h1>💥 GAME OVER 💥</h1>
+            <p>Final Score: <span id="finalScore">0</span></p>
+            <p>High Score: <span id="finalHighScore">0</span></p>
+            <button id="restartBtn">🔄 PLAY AGAIN</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let W, H;
+        function resizeCanvas() {
+            W = canvas.width = window.innerWidth;
+            H = canvas.height = window.innerHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // Game state
+        let gameRunning = true;
+        let score = 0;
+        let highScore = parseInt(localStorage.getItem('highwayRacerHighScore')) || 0;
+        let health = 100;
+        let nitro = 100;
+        let distance = 0;
+
+        // Player car physics
+        const player = {
+            x: 0,
+            y: 0,
+            width: 50,
+            height: 100,
+            speed: 0,
+            maxSpeed: 15,
+            nitroMaxSpeed: 25,
+            acceleration: 0.15,
+            brakeForce: 0.3,
+            friction: 0.02,
+            steerSpeed: 0,
+            maxSteerSpeed: 8,
+            steerAccel: 0.5,
+            steerFriction: 0.15,
+            lane: 2,
+            targetX: 0,
+            shakeX: 0,
+            shakeY: 0,
+            shakeIntensity: 0
+        };
+
+        // Road properties
+        const road = {
+            width: 400,
+            lanes: 5,
+            segmentLength: 200,
+            position: 0,
+            curvature: 0,
+            targetCurvature: 0
+        };
+
+        // Traffic cars
+        let trafficCars = [];
+        const carColors = ['#ff4444', '#44ff44', '#4444ff', '#ffff44', '#ff44ff', '#44ffff', '#ffffff', '#ff8844'];
+
+        // Controls
+        const keys = {
+            left: false,
+            right: false,
+            up: false,
+            down: false,
+            nitro: false,
+            handbrake: false
+        };
+
+        // Screen flash effect
+        let screenFlash = 0;
+
+        // Near miss effect
+        let nearMissTimer = 0;
+
+        // Initialize
+        function init() {
+            player.x = W / 2;
+            player.y = H * 0.75;
+            player.speed = 0;
+            player.steerSpeed = 0;
+            trafficCars = [];
+            score = 0;
+            health = 100;
+            nitro = 100;
+            distance = 0;
+            gameRunning = true;
+            screenFlash = 0;
+            road.position = 0;
+            road.curvature = 0;
+            document.getElementById('gameOver').style.display = 'none';
+            updateUI();
+            spawnInitialTraffic();
+        }
+
+        function spawnInitialTraffic() {
+            for (let i = 0; i < 5; i++) {
+                spawnTrafficCar(300 + i * 250);
+            }
+        }
+
+        function spawnTrafficCar(zOffset = 0) {
+            const laneWidth = road.width / road.lanes;
+            const lane = Math.floor(Math.random() * road.lanes);
+            const laneCenter = (W / 2 - road.width / 2) + laneWidth * lane + laneWidth / 2;
+            
+            // Check for overlap with existing cars
+            const minZ = zOffset > 0 ? zOffset : 800;
+            let z = minZ + Math.random() * 300;
+            
+            for (const car of trafficCars) {
+                if (Math.abs(car.lane - lane) < 1 && Math.abs(car.z - z) < 150) {
+                    z = car.z + 200;
+                }
+            }
+
+            trafficCars.push({
+                x: laneCenter,
+                z: z,
+                lane: lane,
+                speed: 3 + Math.random() * 4,
+                width: 45 + Math.random() * 15,
+                height: 80 + Math.random() * 30,
+                color: carColors[Math.floor(Math.random() * carColors.length)]
+            });
+        }
+
+        function updateUI() {
+            document.getElementById('score').textContent = Math.floor(score);
+            document.getElementById('highScore').textContent = highScore;
+            document.getElementById('speed').textContent = Math.floor(player.speed * 20);
+            document.getElementById('healthFill').style.width = health + '%';
+            document.getElementById('nitroFill').style.width = nitro + '%';
+        }
+
+        function showNearMiss() {
+            nearMissTimer = 60;
+            score += 50;
+            const el = document.getElementById('nearMiss');
+            el.style.opacity = '1';
+        }
+
+        function gameOver() {
+            gameRunning = false;
+            if (score > highScore) {
+                highScore = Math.floor(score);
+                localStorage.setItem('highwayRacerHighScore', highScore);
+            }
+            document.getElementById('finalScore').textContent = Math.floor(score);
+            document.getElementById('finalHighScore').textContent = highScore;
+            document.getElementById('gameOver').style.display = 'block';
+        }
+
+        function collision(car) {
+            // Simplified collision based on screen position
+            const carScreenY = H * 0.4 + (1 - car.z / 1000) * H * 0.5;
+            const scale = Math.max(0.1, 1 - car.z / 1200);
+            const carScreenWidth = car.width * scale;
+            const carScreenHeight = car.height * scale;
+            
+            const playerLeft = player.x - player.width / 2 + player.shakeX;
+            const playerRight = player.x + player.width / 2 + player.shakeX;
+            const playerTop = player.y - player.height / 2;
+            const playerBottom = player.y + player.height / 2;
+            
+            const carLeft = car.x - carScreenWidth / 2;
+            const carRight = car.x + carScreenWidth / 2;
+            const carTop = carScreenY - carScreenHeight / 2;
+            const carBottom = carScreenY + carScreenHeight / 2;
+            
+            return playerLeft < carRight && playerRight > carLeft &&
+                   playerTop < carBottom && playerBottom > carTop && car.z < 150;
+        }
+
+        function nearMissCheck(car) {
+            const scale = Math.max(0.1, 1 - car.z / 1200);
+            const carScreenWidth = car.width * scale;
+            
+            const playerLeft = player.x - player.width / 2;
+            const playerRight = player.x + player.width / 2;
+            const carLeft = car.x - carScreenWidth / 2;
+            const carRight = car.x + carScreenWidth / 2;
+            
+            const horizontalDist = Math.min(Math.abs(playerRight - carLeft), Math.abs(playerLeft - carRight));
+            
+            return car.z > 80 && car.z < 120 && horizontalDist < 30 && horizontalDist > 5;
+        }
+
+        function update() {
+            if (!gameRunning) return;
+
+            // Acceleration / Braking
+            if (keys.up) {
+                const maxSpd = keys.nitro && nitro > 0 ? player.nitroMaxSpeed : player.maxSpeed;
+                player.speed += player.acceleration;
+                if (player.speed > maxSpd) player.speed = maxSpd;
+                
+                if (keys.nitro && nitro > 0) {
+                    nitro -= 0.5;
+                    if (nitro < 0) nitro = 0;
+                }
+            } else {
+                // Regenerate nitro when not using
+                if (nitro < 100) nitro += 0.1;
+            }
+
+            if (keys.down) {
+                player.speed -= player.brakeForce;
+                if (player.speed < 0) player.speed = 0;
+            }
+
+            // Handbrake drift
+            if (keys.handbrake && player.speed > 2) {
+                player.speed *= 0.98;
+                player.steerSpeed *= 1.2;
+            }
+
+            // Friction
+            player.speed -= player.friction;
+            if (player.speed < 0) player.speed = 0;
+
+            // Steering with momentum
+            const steerMultiplier = Math.max(0.3, 1 - player.speed / player.maxSpeed * 0.5);
+            
+            if (keys.left) {
+                player.steerSpeed -= player.steerAccel * steerMultiplier;
+            }
+            if (keys.right) {
+                player.steerSpeed += player.steerAccel * steerMultiplier;
+            }
+
+            // Steer friction
+            player.steerSpeed *= (1 - player.steerFriction);
+            
+            // Clamp steer speed
+            const maxSteer = player.maxSteerSpeed * (0.5 + player.speed / player.maxSpeed * 0.5);
+            if (player.steerSpeed > maxSteer) player.steerSpeed = maxSteer;
+            if (player.steerSpeed < -maxSteer) player.steerSpeed = -maxSteer;
+
+            // Apply steering
+            player.x += player.steerSpeed;
+
+            // Road boundaries
+            const roadLeft = W / 2 - road.width / 2;
+            const roadRight = W / 2 + road.width / 2;
+            
+            if (player.x < roadLeft + player.width / 2) {
+                player.x = roadLeft + player.width / 2;
+                player.steerSpeed = 0;
+            }
+            if (player.x > roadRight - player.width / 2) {
+                player.x = roadRight - player.width / 2;
+                player.steerSpeed = 0;
+            }
+
+            // Update road position
+            road.position += player.speed;
+            distance += player.speed;
+            
+            // Score based on distance and speed
+            score += player.speed * 0.1;
+
+            // Road curvature (subtle)
+            if (Math.random() < 0.005) {
+                road.targetCurvature = (Math.random() - 0.5) * 2;
+            }
+            road.curvature += (road.targetCurvature - road.curvature) * 0.01;
+
+            // Update shake
+            if (player.shakeIntensity > 0) {
+                player.shakeX = (Math.random() - 0.5) * player.shakeIntensity;
+                player.shakeY = (Math.random() - 0.5) * player.shakeIntensity;
+                player.shakeIntensity *= 0.9;
+            } else {
+                player.shakeX = 0;
+                player.shakeY = 0;
+            }
+
+            // Screen flash decay
+            if (screenFlash > 0) screenFlash -= 5;
+
+            // Near miss timer
+            if (nearMissTimer > 0) {
+                nearMissTimer--;
+                if (nearMissTimer === 0) {
+                    document.getElementById('nearMiss').style.opacity = '0';
+                }
+            }
+
+            // Update traffic
+            let nearMissTriggered = false;
+            for (let i = trafficCars.length - 1; i >= 0; i--) {
+                const car = trafficCars[i];
+                
+                // Move car relative to player
+                car.z -= player.speed - car.speed;
+                
+                // Apply road curvature to car x position
+                car.x += road.curvature * player.speed * 0.5;
+
+                // Remove cars that passed
+                if (car.z < -100) {
+                    trafficCars.splice(i, 1);
+                    spawnTrafficCar();
+                    continue;
+                }
+
+                // Remove cars too far ahead
+                if (car.z > 1500) {
+                    trafficCars.splice(i, 1);
+                    continue;
+                }
+
+                // Check collision
+                if (collision(car)) {
+                    health -= 20;
+                    player.speed *= 0.3;
+                    player.shakeIntensity = 20;
+                    screenFlash = 100;
+                    car.z = -150; // Push car away
+                    
+                    if (health <= 0) {
+                        health = 0;
+                        gameOver();
+                    }
+                }
+
+                // Check near miss
+                if (!nearMissTriggered && nearMissTimer === 0 && nearMissCheck(car)) {
+                    showNearMiss();
+                    nearMissTriggered = true;
+                }
+            }
+
+            // Spawn new traffic
+            if (trafficCars.length < 8 && Math.random() < 0.02) {
+                spawnTrafficCar();
+            }
+
+            updateUI();
+        }
+
+        function draw() {
+            // Clear with gradient sky
+            const skyGradient = ctx.createLinearGradient(0, 0, 0, H * 0.5);
+            skyGradient.addColorStop(0, '#0a0a1a');
+            skyGradient.addColorStop(1, '#1a1a3a');
+            ctx.fillStyle = skyGradient;
+            ctx.fillRect(0, 0, W, H * 0.5);
+
+            // Stars
+            ctx.fillStyle = '#ffffff';
+            for (let i = 0; i < 50; i++) {
+                const x = (i * 137 + road.position * 0.01) % W;
+                const y = (i * 89) % (H * 0.4);
+                const size = (i % 3) + 1;
+                ctx.globalAlpha = 0.3 + (i % 5) * 0.1;
+                ctx.fillRect(x, y, size, size);
+            }
+            ctx.globalAlpha = 1;
+
+            // Horizon line
+            const horizonY = H * 0.45;
+
+            // Draw road with perspective
+            const roadCenterX = W / 2 + road.curvature * 50;
+            
+            // Road segments for pseudo-3D effect
+            for (let y = H; y > horizonY; y -= 2) {
+                const progress = (y - horizonY) / (H - horizonY);
+                const perspectiveScale = progress;
+                const segmentWidth = road.width * perspectiveScale;
+                
+                const x = roadCenterX - segmentWidth / 2 + road.curvature * (1 - progress) * 100;
+                
+                // Road surface
+                const darkness = 0.3 + progress * 0.4;
+                ctx.fillStyle = `rgb(${40 * darkness}, ${40 * darkness}, ${50 * darkness})`;
+                ctx.fillRect(x, y, segmentWidth, 3);
+
+                // Lane markings
+                const laneWidth = segmentWidth / road.lanes;
+                const markingOffset = ((road.position * 2) % 40) * perspectiveScale;
+                
+                for (let lane = 1; lane < road.lanes; lane++) {
+                    const laneX = x + laneWidth * lane;
+                    const dashPos = (y + markingOffset) % 40;
+                    
+                    if (dashPos < 20) {
+                        ctx.fillStyle = `rgba(255, 255, 255, ${0.3 + progress * 0.5})`;
+                        ctx.fillRect(laneX - 2 * perspectiveScale, y, 4 * perspectiveScale, 2);
+                    }
+                }
+
+                // Road edges
+                ctx.fillStyle = `rgba(255, 200, 50, ${0.5 + progress * 0.3})`;
+                ctx.fillRect(x - 5 * perspectiveScale, y, 5 * perspectiveScale, 2);
+                ctx.fillRect(x + segmentWidth, y, 5 * perspectiveScale, 2);
+            }
+
+            // Draw traffic cars (sorted by z for proper layering)
+            trafficCars.sort((a, b) => b.z - a.z);
+            
+            for (const car of trafficCars) {
+                if (car.z < 0 || car.z > 1200) continue;
+                
+                const progress = car.z / 1000;
+                const scale = Math.max(0.1, 1 - progress);
+                const screenY = horizonY + (1 - progress) * (H - horizonY) * 0.85;
+                
+                const carW = car.width * scale;
+                const carH = car.height * scale;
+                
+                // Car body
+                ctx.fillStyle = car.color;
+                ctx.fillRect(car.x - carW / 2, screenY - carH / 2, carW, carH);
+                
+                // Car roof
+                ctx.fillStyle = '#222';
+                ctx.fillRect(car.x - carW * 0.35, screenY - carH * 0.3, carW * 0.7, carH * 0.4);
+                
+                // Tail lights
+                if (car.z > 50) {
+                    ctx.fillStyle = '#ff0000';
+                    ctx.fillRect(car.x - carW / 2 + 2, screenY + carH / 2 - 8 * scale, 8 * scale, 5 * scale);
+                    ctx.fillRect(car.x + carW / 2 - 10 * scale, screenY + carH / 2 - 8 * scale, 8 * scale, 5 * scale);
+                }
+            }
+
+            // Draw player car
+            const px = player.x + player.shakeX;
+            const py = player.y + player.shakeY;
+            
+            // Car shadow
+            ctx.fillStyle = 'rgba(0,0,0,0.3)';
+            ctx.beginPath();
+            ctx.ellipse(px, py + player.height / 2 + 5, player.width / 2, 10, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Car body
+            const carGradient = ctx.createLinearGradient(px - player.width / 2, 0, px + player.width / 2, 0);
+            carGradient.addColorStop(0, '#1a5fff');
+            carGradient.addColorStop(0.5, '#3388ff');
+            carGradient.addColorStop(1, '#1a5fff');
+            ctx.fillStyle = carGradient;
+            
+            ctx.beginPath();
+            ctx.moveTo(px - player.width / 2, py + player.height / 2);
+            ctx.lineTo(px - player.width / 2 + 5, py - player.height / 2 + 10);
+            ctx.lineTo(px + player.width / 2 - 5, py - player.height / 2 + 10);
+            ctx.lineTo(px + player.width / 2, py + player.height / 2);
+            ctx.closePath();
+            ctx.fill();
+            
+            // Windshield
+            ctx.fillStyle = '#88ccff';
+            ctx.beginPath();
+            ctx.moveTo(px - player.width / 2 + 8, py - player.height / 4);
+            ctx.lineTo(px - player.width / 2 + 12, py - player.height / 2 + 15);
+            ctx.lineTo(px + player.width / 2 - 12, py - player.height / 2 + 15);
+            ctx.lineTo(px + player.width / 2 - 8, py - player.height / 4);
+            ctx.closePath();
+            ctx.fill();
+            
+            // Roof
+            ctx.fillStyle = '#0044aa';
+            ctx.fillRect(px - player.width / 2 + 8, py - player.height / 4, player.width - 16, player.height / 3);
+            
+            // Headlights glow (when moving)
+            if (player.speed > 0) {
+                const glowIntensity = Math.min(1, player.speed / 5);
+                ctx.fillStyle = `rgba(255, 255, 200, ${glowIntensity * 0.3})`;
+                ctx.beginPath();
+                ctx.ellipse(px, py - player.height / 2 - 20, 30, 40, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            // Headlights
+            ctx.fillStyle = '#ffffaa';
+            ctx.fillRect(px - player.width / 2 + 5, py - player.height / 2 + 12, 10, 6);
+            ctx.fillRect(px + player.width / 2 - 15, py - player.height / 2 + 12, 10, 6);
+            
+            // Tail lights
+            ctx.fillStyle = '#ff3333';
+            ctx.fillRect(px - player.width / 2 + 5, py + player.height / 2 - 10, 10, 6);
+            ctx.fillRect(px + player.width / 2 - 15, py + player.height / 2 - 10, 10, 6);
+            
+            // Nitro flames
+            if (keys.nitro && nitro > 0 && keys.up) {
+                ctx.fillStyle = `rgba(255, ${100 + Math.random() * 100}, 0, ${0.5 + Math.random() * 0.5})`;
+                ctx.beginPath();
+                ctx.moveTo(px - 10, py + player.height / 2);
+                ctx.lineTo(px - 15, py + player.height / 2 + 20 + Math.random() * 20);
+                ctx.lineTo(px - 5, py + player.height / 2);
+                ctx.fill();
+                
+                ctx.beginPath();
+                ctx.moveTo(px + 10, py + player.height / 2);
+                ctx.lineTo(px + 15, py + player.height / 2 + 20 + Math.random() * 20);
+                ctx.lineTo(px + 5, py + player.height / 2);
+                ctx.fill();
+            }
+
+            // Screen flash effect
+            if (screenFlash > 0) {
+                ctx.fillStyle = `rgba(255, 0, 0, ${screenFlash / 200})`;
+                ctx.fillRect(0, 0, W, H);
+            }
+
+            // Speed lines effect at high speed
+            if (player.speed > 10) {
+                const intensity = (player.speed - 10) / 15;
+                ctx.strokeStyle = `rgba(255, 255, 255, ${intensity * 0.3})`;
+                ctx.lineWidth = 2;
+                for (let i = 0; i < 10; i++) {
+                    const lx = Math.random() * W;
+                    const ly = H * 0.5 + Math.random() * H * 0.5;
+                    ctx.beginPath();
+                    ctx.moveTo(lx, ly);
+                    ctx.lineTo(lx, ly + 30 + Math.random() * 50);
+                    ctx.stroke();
+                }
+            }
+        }
+
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Keyboard controls
+        document.addEventListener('keydown', (e) => {
+            switch(e.code) {
+                case 'ArrowLeft': keys.left = true; break;
+                case 'ArrowRight': keys.right = true; break;
+                case 'ArrowUp': keys.up = true; break;
+                case 'ArrowDown': keys.down = true; break;
+                case 'ShiftLeft':
+                case 'ShiftRight': keys.nitro = true; break;
+                case 'Space': keys.handbrake = true; e.preventDefault(); break;
+                case 'KeyR': init(); break;
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            switch(e.code) {
+                case 'ArrowLeft': keys.left = false; break;
+                case 'ArrowRight': keys.right = false; break;
+                case 'ArrowUp': keys.up = false; break;
+                case 'ArrowDown': keys.down = false; break;
+                case 'ShiftLeft':
+                case 'ShiftRight': keys.nitro = false; break;
+                case 'Space': keys.handbrake = false; break;
+            }
+        });
+
+        // Touch/Mobile controls
+        function setupButton(id, keyName) {
+            const btn = document.getElementById(id);
+            
+            btn.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                keys[keyName] = true;
+                btn.classList.add('active');
+            });
+            
+            btn.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                keys[keyName] = false;
+                btn.classList.remove('active');
+            });
+            
+            btn.addEventListener('mousedown', (e) => {
+                keys[keyName] = true;
+                btn.classList.add('active');
+            });
+            
+            btn.addEventListener('mouseup', (e) => {
+                keys[keyName] = false;
+                btn.classList.remove('active');
+            });
+            
+            btn.addEventListener('mouseleave', (e) => {
+                keys[keyName] = false;
+                btn.classList.remove('active');
+            });
+        }
+
+        setupButton('btnLeft', 'left');
+        setupButton('btnRight', 'right');
+        setupButton('btnGas', 'up');
+        setupButton('btnBrake', 'down');
+        setupButton('btnNitro', 'nitro');
+
+        document.getElementById('btnRestart').addEventListener('click', init);
+        document.getElementById('btnRestart').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            init();
+        });
+
+        document.getElementById('restartBtn').addEventListener('click', init);
+
+        // Prevent default touch behaviors
+        document.addEventListener('touchmove', (e) => {
+            if (e.target.closest('#gameContainer')) {
+                e.preventDefault();
+            }
+        }, { passive: false });
+
+        // Start game
+        init();
+        gameLoop();
+    </script>
+</body>
+</html>
